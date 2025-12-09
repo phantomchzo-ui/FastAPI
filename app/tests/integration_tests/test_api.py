@@ -7,7 +7,7 @@ from httpx import AsyncClient
     ("kot@pes.com", "Swaga", "ElamaN200409@", 409)
 ])
 async def test_register(email, name, password, status_code, ac: AsyncClient):
-    response = await ac.post('/user/register', json={
+    response = await ac.post('/auth/register', json={
         "email": email,
         "name": name,
         "hashed_password": password
@@ -20,7 +20,7 @@ async def test_register(email, name, password, status_code, ac: AsyncClient):
     ("kot@pes.com", "ElamaN200409@", 200),
 ])
 async def test_login(email, password, status_code, ac: AsyncClient):
-    response = await ac.post('/user/login', json={
+    response = await ac.post('/auth/login', json={
         "email": email,
         "password": password
     })

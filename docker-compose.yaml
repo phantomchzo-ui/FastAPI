@@ -1,16 +1,53 @@
+version: '3.9'
+
 services:
   db:
     image: postgres:17-alpine
     container_name: shop_db
     env_file:
       - .env-non-dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+  adminer:
+    image: adminer
+    container_name: shop_adminer
+    restart: always
+    ports:
+      - 8080:8080
+    depends_on:
+      - db
+
 
   redis:
     image: redis:7
     container_name: shop_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.0
+    container_name: shop_elastic
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9200"]
+      interval: 10s
+      retries: 5
 
   shop:
-    image: shop_images
     build:
       context: .
     container_name: shop_app
@@ -19,27 +56,26 @@ services:
     depends_on:
       - db
       - redis
+      - elasticsearch
     ports:
       - "9000:8000"
     command: gunicorn app.main:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
 
   celery:
-    image: celery_images
     build:
       context: .
     container_name: shop_celery
     depends_on:
       - redis
+      - db
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
     command: celery -A app.tasks.celery_app:celery worker --loglevel=INFO
+    restart: always
 
-
-  flower:
-    image: mher/flower
-    container_name: shop_flower
-    depends_on:
-      - redis
-    env_file:
-      - .env-non-dev
-    ports:
-      - "5555:5555"
-    command: [ "--broker=redis://redis:6379/0", "--port=5555" ]
+volumes:
+  dbdata:
+    driver: local
+  esdata:
+    driver: local

@@ -3,6 +3,7 @@ from sqladmin import Admin
 from app.admin.admin import UserAdmin, ProductAdmin, CatalogAdmin
 from app.admin.auth import authentication_backend
 from app.database import engine
+from app.elastic import es, init_elasticsearch
 from app.middleware.logging_middlware import LoggingMiddleware
 from app.users.router import router
 from app.users.router import public_router as public_router
@@ -25,6 +26,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 app = FastAPI(lifespan=lifespan)
+
+@app.on_event("startup")
+async def startup_event():
+    while not await es.ping():
+        import asyncio
+        await asyncio.sleep(1)
+    await init_elasticsearch()
 
 app.add_middleware(LoggingMiddleware)
 
